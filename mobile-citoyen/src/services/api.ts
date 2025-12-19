@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const API_BASE_URL = 'http://localhost:8000'; // Changez selon votre configuration
 
@@ -47,41 +46,27 @@ export interface DemandeRequest {
   documents: any[];
 }
 
-// Helper pour obtenir les headers avec le token
-const getAuthHeaders = async (): Promise<{ [key: string]: string }> => {
-  const headers: { [key: string]: string } = {
+// Helper pour obtenir les headers (sans authentification pour la version publique)
+const getHeaders = (): { [key: string]: string } => {
+  return {
     'Content-Type': 'application/json',
   };
-  
-  const token = await AsyncStorage.getItem('token');
-  if (token && token.trim() !== '') {
-    headers['Authorization'] = `Bearer ${token.trim()}`;
-  }
-  
-  return headers;
 };
 
 // Gestion des erreurs
 const handleResponse = async (response: Response) => {
   if (!response.ok) {
-    if (response.status === 401) {
-      await AsyncStorage.removeItem('token');
-      throw new Error('Session expirée. Veuillez vous reconnecter.');
-    }
-    if (response.status === 403) {
-      throw new Error('Accès refusé.');
-    }
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.message || `Erreur ${response.status}: ${response.statusText}`);
   }
   return response.json();
 };
 
-// Obtenir les dossiers de l'utilisateur
-export const getMesDossiers = async (): Promise<Dossier[]> => {
-  const headers = await getAuthHeaders();
+// Suivre un dossier par CIN et numéro de demande (public)
+export const suivreDossier = async (cin: string, numeroDemande: string): Promise<DossierDetail> => {
+  const headers = getHeaders();
   
-  const response = await fetch(`${API_BASE_URL}/demande/mes-demandes`, {
+  const response = await fetch(`${API_BASE_URL}/demande/public/suivre?cin=${cin}&numero=${numeroDemande}`, {
     method: 'GET',
     headers: headers,
   });
@@ -89,11 +74,15 @@ export const getMesDossiers = async (): Promise<Dossier[]> => {
   return handleResponse(response);
 };
 
-// Obtenir les détails d'un dossier
-export const getDossierDetail = async (id: string): Promise<DossierDetail> => {
-  const headers = await getAuthHeaders();
+// Obtenir les détails d'un dossier (public)
+export const getDossierDetail = async (id: string, cin?: string): Promise<DossierDetail> => {
+  const headers = getHeaders();
   
-  const response = await fetch(`${API_BASE_URL}/demande/${id}`, {
+  const url = cin 
+    ? `${API_BASE_URL}/demande/public/${id}?cin=${cin}`
+    : `${API_BASE_URL}/demande/public/${id}`;
+  
+  const response = await fetch(url, {
     method: 'GET',
     headers: headers,
   });
@@ -101,11 +90,10 @@ export const getDossierDetail = async (id: string): Promise<DossierDetail> => {
   return handleResponse(response);
 };
 
-// Créer une nouvelle demande
-export const creerDemande = async (demande: DemandeRequest): Promise<Dossier> => {
-  const headers = await getAuthHeaders();
-  
+// Créer une nouvelle demande (public, avec CIN)
+export const creerDemande = async (demande: DemandeRequest, cin: string): Promise<Dossier> => {
   const formData = new FormData();
+  formData.append('cin', cin);
   formData.append('typeAutorization', demande.typeAutorization);
   formData.append('titre', demande.titre);
   formData.append('description', demande.description);
@@ -116,14 +104,11 @@ export const creerDemande = async (demande: DemandeRequest): Promise<Dossier> =>
   demande.documents.forEach((doc, index) => {
     formData.append('documents', doc);
   });
-
-  // Retirer Content-Type pour FormData
-  delete headers['Content-Type'];
   
-  const response = await fetch(`${API_BASE_URL}/demande/creer`, {
+  const response = await fetch(`${API_BASE_URL}/demande/public/creer`, {
     method: 'POST',
     headers: {
-      ...headers,
+      // Ne pas définir Content-Type pour FormData, le navigateur le fait automatiquement
     },
     body: formData,
   });
@@ -131,13 +116,14 @@ export const creerDemande = async (demande: DemandeRequest): Promise<Dossier> =>
   return handleResponse(response);
 };
 
-// Télécharger un document
-export const downloadDocument = async (idFichier: string): Promise<Blob> => {
-  const headers = await getAuthHeaders();
+// Télécharger un document (public)
+export const downloadDocument = async (idFichier: string, cin?: string): Promise<Blob> => {
+  const url = cin
+    ? `${API_BASE_URL}/demande/public/document/${idFichier}?cin=${cin}`
+    : `${API_BASE_URL}/demande/public/document/${idFichier}`;
   
-  const response = await fetch(`${API_BASE_URL}/demande/document/${idFichier}`, {
+  const response = await fetch(url, {
     method: 'GET',
-    headers: headers,
   });
 
   if (!response.ok) {

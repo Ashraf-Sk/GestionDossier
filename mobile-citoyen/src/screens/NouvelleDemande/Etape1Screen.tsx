@@ -11,14 +11,26 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import ProgressBar from '../../components/ProgressBar';
+import { useDemande } from '../../context/DemandeContext';
 
 export default function Etape1Screen() {
   const navigation = useNavigation();
-  const [typeDemande, setTypeDemande] = useState('');
-  const [titre, setTitre] = useState('');
-  const [description, setDescription] = useState('');
+  const { demandeData, updateDemandeData } = useDemande();
+  const [typeDemande, setTypeDemande] = useState(demandeData.typeAutorization);
+  const [titre, setTitre] = useState(demandeData.titre);
+  const [description, setDescription] = useState(demandeData.description);
+  const [cin, setCin] = useState(demandeData.cin);
 
   const handleNext = () => {
+    if (!cin.trim()) {
+      alert('Veuillez saisir votre numéro CIN');
+      return;
+    }
+    if (!typeDemande.trim()) {
+      alert('Veuillez sélectionner un type de demande');
+      return;
+    }
+    updateDemandeData({ cin: cin.trim(), typeAutorization: typeDemande, titre, description });
     navigation.navigate('Etape2' as never);
   };
 
@@ -44,6 +56,23 @@ export default function Etape1Screen() {
 
       <ScrollView style={styles.content}>
         <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="document-text-outline" size={24} color="#3b82f6" />
+            <Text style={styles.sectionTitle}>Informations personnelles</Text>
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Numéro CIN *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Ex: AB123456"
+              placeholderTextColor="#9ca3af"
+              value={cin}
+              onChangeText={setCin}
+              autoCapitalize="characters"
+            />
+          </View>
+
           <View style={styles.sectionHeader}>
             <Ionicons name="document-text-outline" size={24} color="#3b82f6" />
             <Text style={styles.sectionTitle}>Type d'autorisation</Text>

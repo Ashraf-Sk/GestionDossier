@@ -1,45 +1,47 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  RefreshControl,
+  TextInput,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
-import { getMesDossiers, Dossier } from '../services/api';
+import { suivreDossier, DossierDetail } from '../services/api';
 import Card from '../components/Card';
 import ProgressBar from '../components/ProgressBar';
 
 export default function SuiviScreen() {
   const navigation = useNavigation<NavigationProp<any>>();
-  const [dossiers, setDossiers] = useState<Dossier[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [cin, setCin] = useState('');
+  const [numeroDemande, setNumeroDemande] = useState('');
+  const [dossier, setDossier] = useState<DossierDetail | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
 
-  useEffect(() => {
-    loadDossiers();
-  }, []);
+  const handleRecherche = async () => {
+    if (!cin.trim() || !numeroDemande.trim()) {
+      Alert.alert('Erreur', 'Veuillez remplir votre CIN et le numéro de demande');
+      return;
+    }
 
-  const loadDossiers = async () => {
+    setLoading(true);
+    setSearched(true);
     try {
-      const data = await getMesDossiers();
-      setDossiers(data);
-    } catch (error) {
-      console.error('Erreur lors du chargement des dossiers:', error);
+      const data = await suivreDossier(cin.trim(), numeroDemande.trim());
+      setDossier(data);
+    } catch (error: any) {
+      Alert.alert('Erreur', error.message || 'Dossier non trouvé. Vérifiez votre CIN et le numéro de demande.');
+      setDossier(null);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  };
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadDossiers();
   };
 
   const getStatusBadge = (status: string) => {
@@ -55,10 +57,10 @@ export default function SuiviScreen() {
     }
   };
 
-  const getProgression = (dossier: Dossier): number => {
-    if (dossier.progression) return dossier.progression;
-    if (dossier.status === 'ACCEPTEE') return 100;
-    if (dossier.status === 'EN_COURS') return 65;
+  const getProgression = (status: string): number => {
+    if (status === 'ACCEPTEE') return 100;
+    if (status === 'EN_COURS') return 65;
+    if (status === 'REJETE') return 0;
     return 0;
   };
 
@@ -71,98 +73,142 @@ export default function SuiviScreen() {
       >
         <View style={styles.headerContent}>
           <View>
-            <Text style={styles.headerTitle}>Mon Dossier Urbain</Text>
+            <Text style={styles.headerTitle}>Suivi de demande</Text>
             <Text style={styles.headerSubtitle}>Maroc Digital 2025</Text>
           </View>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Alertes')}
-            style={styles.notificationButton}
-          >
-            <Ionicons name="notifications" size={24} color="#fff" />
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>2</Text>
-            </View>
-          </TouchableOpacity>
         </View>
       </LinearGradient>
 
-      <ScrollView
-        style={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
+      <ScrollView style={styles.content}>
+        {/* Formulaire de recherche */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Mes dossiers</Text>
+          <Text style={styles.sectionTitle}>Rechercher votre dossier</Text>
           <Text style={styles.sectionSubtitle}>
-            Suivez l'évolution de vos demandes
+            Entrez votre CIN et le numéro de demande pour suivre l'évolution
           </Text>
+
+          <Card style={styles.searchCard}>
+            <View style={styles.inputContainer}>
+              <Ionicons name="card-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Numéro CIN"
+                placeholderTextColor="#9ca3af"
+                value={cin}
+                onChangeText={setCin}
+                autoCapitalize="characters"
+                keyboardType="default"
+              />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <Ionicons name="document-text-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={styles.input}
+                placeholder="Numéro de demande"
+                placeholderTextColor="#9ca3af"
+                value={numeroDemande}
+                onChangeText={setNumeroDemande}
+                autoCapitalize="characters"
+              />
+            </View>
+
+            <TouchableOpacity
+              style={[styles.searchButton, loading && styles.searchButtonDisabled]}
+              onPress={handleRecherche}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="search" size={20} color="#fff" />
+                  <Text style={styles.searchButtonText}>Rechercher</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </Card>
         </View>
 
-        {loading ? (
-          <View style={styles.center}>
-            <Text>Chargement...</Text>
+        {/* Résultats */}
+        {searched && !loading && (
+          <>
+            {dossier ? (
+              <View style={styles.section}>
+                <TouchableOpacity
+                  onPress={() =>
+                    navigation.navigate('DossierDetail', { id: dossier.id, cin: cin.trim() })
+                  }
+                >
+                  <Card style={styles.dossierCard}>
+                    <View style={styles.dossierHeader}>
+                      <View style={styles.dossierInfo}>
+                        <Text style={styles.dossierId}>Dossier N° {dossier.id}</Text>
+                        <Text style={styles.dossierTitle}>
+                          {dossier.titre || dossier.typeAuthorization}
+                        </Text>
+                        <Text style={styles.dossierType}>{dossier.typeAuthorization}</Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={24} color="#9ca3af" />
+                    </View>
+
+                    <View style={styles.dossierFooter}>
+                      <View style={styles.dossierDate}>
+                        <Ionicons name="calendar-outline" size={16} color="#6b7280" />
+                        <Text style={styles.dateText}>
+                          {new Date(dossier.date).toLocaleDateString('fr-FR')}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          { backgroundColor: getStatusBadge(dossier.status).color + '20' },
+                        ]}
+                      >
+                        <Ionicons 
+                          name={getStatusBadge(dossier.status).icon as any} 
+                          size={16} 
+                          color={getStatusBadge(dossier.status).color} 
+                        />
+                        <Text style={[styles.statusText, { color: getStatusBadge(dossier.status).color }]}>
+                          {getStatusBadge(dossier.status).text}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <ProgressBar 
+                      value={getProgression(dossier.status)} 
+                      style={styles.progress} 
+                    />
+                  </Card>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.center}>
+                <Ionicons name="document-outline" size={64} color="#9ca3af" />
+                <Text style={styles.emptyText}>Aucun dossier trouvé</Text>
+                <Text style={styles.emptySubtext}>
+                  Vérifiez que votre CIN et le numéro de demande sont corrects
+                </Text>
+              </View>
+            )}
+          </>
+        )}
+
+        {/* Instructions */}
+        {!searched && (
+          <View style={styles.section}>
+            <Card style={styles.infoCard}>
+              <Ionicons name="information-circle-outline" size={24} color="#3b82f6" />
+              <View style={styles.infoContent}>
+                <Text style={styles.infoTitle}>Comment obtenir votre numéro de demande ?</Text>
+                <Text style={styles.infoText}>
+                  Après avoir déposé une demande, vous recevrez un numéro unique. 
+                  Utilisez ce numéro avec votre CIN pour suivre l'évolution de votre dossier.
+                </Text>
+              </View>
+            </Card>
           </View>
-        ) : dossiers.length === 0 ? (
-          <View style={styles.center}>
-            <Ionicons name="document-outline" size={64} color="#9ca3af" />
-            <Text style={styles.emptyText}>Aucun dossier trouvé</Text>
-            <TouchableOpacity
-              style={styles.emptyButton}
-              onPress={() => navigation.navigate('NouvelleDemande')}
-            >
-              <Text style={styles.emptyButtonText}>Créer un nouveau dossier</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          dossiers.map((dossier) => {
-            const status = getStatusBadge(dossier.status);
-            const progression = getProgression(dossier);
-
-            return (
-              <TouchableOpacity
-                key={dossier.id}
-                onPress={() =>
-                  navigation.navigate('DossierDetail', { id: dossier.id })
-                }
-              >
-                <Card style={styles.dossierCard}>
-                  <View style={styles.dossierHeader}>
-                    <View style={styles.dossierInfo}>
-                      <Text style={styles.dossierId}>{dossier.id}</Text>
-                      <Text style={styles.dossierTitle}>
-                        {dossier.titre || dossier.typeAutorization}
-                      </Text>
-                      <Text style={styles.dossierType}>{dossier.typeAutorization}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={24} color="#9ca3af" />
-                  </View>
-
-                  <View style={styles.dossierFooter}>
-                    <View style={styles.dossierDate}>
-                      <Ionicons name="calendar-outline" size={16} color="#6b7280" />
-                      <Text style={styles.dateText}>
-                        {new Date(dossier.temps).toLocaleDateString('fr-FR')}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        { backgroundColor: status.color + '20' },
-                      ]}
-                    >
-                      <Ionicons name={status.icon as any} size={16} color={status.color} />
-                      <Text style={[styles.statusText, { color: status.color }]}>
-                        {status.text}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <ProgressBar value={progression} style={styles.progress} />
-                </Card>
-              </TouchableOpacity>
-            );
-          })
         )}
       </ScrollView>
     </View>
@@ -194,25 +240,6 @@ const styles = StyleSheet.create({
     color: '#e0e7ff',
     marginTop: 4,
   },
-  notificationButton: {
-    position: 'relative',
-  },
-  badge: {
-    position: 'absolute',
-    top: -8,
-    right: -8,
-    backgroundColor: '#ef4444',
-    borderRadius: 10,
-    width: 20,
-    height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  badgeText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
   content: {
     flex: 1,
   },
@@ -228,33 +255,50 @@ const styles = StyleSheet.create({
   sectionSubtitle: {
     fontSize: 14,
     color: '#6b7280',
+    marginBottom: 20,
   },
-  center: {
-    flex: 1,
-    justifyContent: 'center',
+  searchCard: {
+    padding: 16,
+  },
+  inputContainer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    padding: 40,
+    backgroundColor: '#f9fafb',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    marginBottom: 16,
+    height: 50,
   },
-  emptyText: {
+  inputIcon: {
+    marginRight: 12,
+  },
+  input: {
+    flex: 1,
     fontSize: 16,
-    color: '#6b7280',
-    marginTop: 16,
-    marginBottom: 24,
+    color: '#111827',
   },
-  emptyButton: {
+  searchButton: {
     backgroundColor: '#3b82f6',
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+    borderRadius: 12,
+    gap: 8,
+    marginTop: 8,
   },
-  emptyButtonText: {
+  searchButtonDisabled: {
+    opacity: 0.6,
+  },
+  searchButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },
   dossierCard: {
-    marginHorizontal: 20,
-    marginBottom: 16,
+    marginTop: 8,
   },
   dossierHeader: {
     flexDirection: 'row',
@@ -310,5 +354,39 @@ const styles = StyleSheet.create({
   progress: {
     marginTop: 8,
   },
+  center: {
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#6b7280',
+    textAlign: 'center',
+  },
+  infoCard: {
+    flexDirection: 'row',
+    padding: 16,
+    gap: 12,
+  },
+  infoContent: {
+    flex: 1,
+  },
+  infoTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 8,
+  },
+  infoText: {
+    fontSize: 14,
+    color: '#6b7280',
+    lineHeight: 20,
+  },
 });
-

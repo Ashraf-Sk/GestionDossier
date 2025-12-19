@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,39 +6,72 @@ import {
   StyleSheet,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import type { NavigationProp } from '@react-navigation/native';
 import ProgressBar from '../../components/ProgressBar';
 import Card from '../../components/Card';
+import { useDemande } from '../../context/DemandeContext';
+import { creerDemande } from '../../services/api';
 
 export default function Etape4Screen() {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<any>>();
+  const { demandeData, resetDemandeData } = useDemande();
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = () => {
-    Alert.alert(
-      'Demande soumise',
-      'Votre demande sera traitée dans un délai de 48h. Vous recevrez une notification dès que votre dossier sera pris en charge.',
-      [
+  const handleSubmit = async () => {
+    if (!demandeData.cin || !demandeData.typeAutorization || !demandeData.titre) {
+      Alert.alert('Erreur', 'Veuillez remplir tous les champs obligatoires');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await creerDemande(
         {
-          text: 'OK',
-          onPress: () => {
-            navigation.navigate('MainTabs' as never);
-          },
+          typeAutorization: demandeData.typeAutorization,
+          titre: demandeData.titre,
+          description: demandeData.description,
+          adresse: demandeData.adresse,
+          surface: demandeData.surface,
+          etages: demandeData.etages,
+          documents: demandeData.documents,
         },
-      ]
-    );
+        demandeData.cin
+      );
+
+      Alert.alert(
+        'Demande soumise avec succès',
+        `Votre demande a été enregistrée avec le numéro: ${result.id}\n\nVous pouvez suivre l'évolution de votre dossier en utilisant votre CIN et ce numéro.`,
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              resetDemandeData();
+              navigation.navigate('Accueil');
+            },
+          },
+        ]
+      );
+    } catch (error: any) {
+      Alert.alert('Erreur', error.message || 'Une erreur est survenue lors de la soumission');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const summaryData = {
-    type: 'Non renseigné',
-    titre: 'Non renseigné',
-    description: 'Non renseigné',
-    adresse: 'Non renseigné',
-    surface: '0 m²',
-    etages: '0',
-    documents: '0 fichier(s)',
+    cin: demandeData.cin || 'Non renseigné',
+    type: demandeData.typeAutorization || 'Non renseigné',
+    titre: demandeData.titre || 'Non renseigné',
+    description: demandeData.description || 'Non renseigné',
+    adresse: demandeData.adresse || 'Non renseigné',
+    surface: demandeData.surface ? `${demandeData.surface} m²` : '0 m²',
+    etages: demandeData.etages ? demandeData.etages.toString() : '0',
+    documents: demandeData.documents ? `${demandeData.documents.length} fichier(s)` : '0 fichier(s)',
   };
 
   return (
@@ -68,6 +101,10 @@ export default function Etape4Screen() {
             <Text style={styles.summaryTitle}>Récapitulatif</Text>
           </View>
 
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>CIN:</Text>
+            <Text style={styles.summaryValue}>{summaryData.cin}</Text>
+          </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>Type de demande:</Text>
             <Text style={styles.summaryValue}>{summaryData.type}</Text>
@@ -117,10 +154,15 @@ export default function Etape4Screen() {
           <Text style={styles.backFooterText}>Retour</Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.submitButton}
+          style={[styles.submitButton, loading && styles.submitButtonDisabled]}
           onPress={handleSubmit}
+          disabled={loading}
         >
-          <Text style={styles.submitButtonText}>Soumettre</Text>
+          {loading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.submitButtonText}>Soumettre</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -237,6 +279,9 @@ const styles = StyleSheet.create({
     padding: 14,
     backgroundColor: '#3b82f6',
     borderRadius: 8,
+  },
+  submitButtonDisabled: {
+    opacity: 0.6,
   },
   submitButtonText: {
     fontSize: 16,

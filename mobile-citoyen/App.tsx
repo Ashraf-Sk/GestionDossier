@@ -9,18 +9,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Screens
 import HomeScreen from './src/screens/HomeScreen';
 import SuiviScreen from './src/screens/SuiviScreen';
-import NotificationsScreen from './src/screens/NotificationsScreen';
-import ProfilScreen from './src/screens/ProfilScreen';
-import LoginScreen from './src/screens/LoginScreen';
 import DossierDetailScreen from './src/screens/DossierDetailScreen';
 import NouvelleDemandeScreen from './src/screens/NouvelleDemandeScreen';
 import Etape1Screen from './src/screens/NouvelleDemande/Etape1Screen';
 import Etape2Screen from './src/screens/NouvelleDemande/Etape2Screen';
 import Etape3Screen from './src/screens/NouvelleDemande/Etape3Screen';
 import Etape4Screen from './src/screens/NouvelleDemande/Etape4Screen';
-
-// Auth Context
-import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { DemandeProvider } from './src/context/DemandeContext';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -34,12 +29,8 @@ function MainTabs() {
 
           if (route.name === 'Accueil') {
             iconName = focused ? 'home' : 'home-outline';
-          } else if (route.name === 'MesDossiers') {
-            iconName = focused ? 'document-text' : 'document-text-outline';
-          } else if (route.name === 'Alertes') {
-            iconName = focused ? 'notifications' : 'notifications-outline';
-          } else if (route.name === 'Profil') {
-            iconName = focused ? 'person' : 'person-outline';
+          } else if (route.name === 'Suivi') {
+            iconName = focused ? 'search' : 'search-outline';
           } else {
             iconName = 'help-outline';
           }
@@ -65,38 +56,15 @@ function MainTabs() {
         options={{ tabBarLabel: 'Accueil' }}
       />
       <Tab.Screen 
-        name="MesDossiers" 
+        name="Suivi" 
         component={SuiviScreen}
-        options={{ tabBarLabel: 'Mes Dossiers' }}
-      />
-      <Tab.Screen 
-        name="Alertes" 
-        component={NotificationsScreen}
-        options={{ 
-          tabBarLabel: 'Alertes',
-          tabBarBadge: 2, // Vous pouvez le rendre dynamique
-        }}
-      />
-      <Tab.Screen 
-        name="Profil" 
-        component={ProfilScreen}
-        options={{ tabBarLabel: 'Profil' }}
+        options={{ tabBarLabel: 'Suivi' }}
       />
     </Tab.Navigator>
   );
 }
 
 function AppNavigator() {
-  const { isAuthenticated } = useAuth();
-
-  if (!isAuthenticated) {
-    return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Login" component={LoginScreen} />
-      </Stack.Navigator>
-    );
-  }
-
   return (
     <Stack.Navigator>
       <Stack.Screen 
@@ -159,12 +127,12 @@ function AppNavigator() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
+      <DemandeProvider>
         <NavigationContainer>
           <AppNavigator />
           <StatusBar style="auto" />
         </NavigationContainer>
-      </AuthProvider>
+      </DemandeProvider>
     </SafeAreaProvider>
   );
 }

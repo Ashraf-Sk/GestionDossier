@@ -17,17 +17,17 @@ import ProgressBar from '../components/ProgressBar';
 export default function DossierDetailScreen() {
   const route = useRoute();
   const navigation = useNavigation();
-  const { id } = route.params as { id: string };
+  const { id, cin } = route.params as { id: string; cin?: string };
   const [dossier, setDossier] = useState<DossierDetail | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadDossier();
-  }, [id]);
+  }, [id, cin]);
 
   const loadDossier = async () => {
     try {
-      const data = await getDossierDetail(id);
+      const data = await getDossierDetail(id, cin);
       setDossier(data);
     } catch (error) {
       console.error('Erreur lors du chargement du dossier:', error);
